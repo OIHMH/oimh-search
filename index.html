@@ -25,9 +25,10 @@ summary{cursor:pointer;font-weight:500}.row{display:flex;gap:8px;flex-wrap:wrap;
 <section class="panel"><form id="f"><label>양이온 이름, 프리커서 이름 또는 CAS 번호<input id="q" type="search" autocomplete="off" placeholder="cyclopropyltriphenylphosphonium bromide"></label><label>금속<select id="metal"><option>Mn</option><option>Sb</option><option>Zn</option><option>Cu</option><option>Pb</option><option>Sn</option><option>In</option><option>Cd</option><option>Eu</option><option value="any">모두</option></select></label><label>할라이드<select id="hal"><option>Br</option><option>Cl</option><option>I</option><option value="any">모두</option></select></label><button id="go" class="pri">찾기</button></form><div class="chips" id="eg" hidden></div></section>
 <section class="panel"><details><summary>AI 설정: <span id="aistate"></span></summary><p>키가 없어도 검색과 값 찾기는 됩니다. Gemini 키를 넣으면 규칙으로 값이 너무 적게 나온 논문만 AI가 이어서 읽습니다.</p><p class="mut">키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 각자 받습니다. 키는 이 브라우저에서 Google로만 전송되고, 공개된 초록과 무료 본문만 보냅니다. 무료 키로 보낸 내용은 Google이 서비스 개선에 쓸 수 있습니다.</p><div class="row"><input id="aikey" type="password" autocomplete="off" aria-label="Gemini API 키" placeholder="Gemini API 키"><button id="aisave" type="button">연결</button><button id="aidel" type="button" hidden>키 지우기</button></div><label class="chk mut"><input id="keep" type="checkbox" checked>이 브라우저에 키 저장 (공용 컴퓨터에서는 끄세요)</label><p id="aimsg" class="mut" role="status"></p></details>
 </section>
+<section class="panel"><details><summary>Elsevier 설정: <span id="elsstate"></span></summary><p>키를 넣으면 공개되지 않은 초록 속 단어까지 Scopus로 찾고, 학교 네트워크에서는 Elsevier 본문을 직접 읽어 후보를 가려냅니다.</p><p class="mut">키는 <a href="https://dev.elsevier.com/" target="_blank" rel="noopener">Elsevier 개발자 페이지</a>에서 각자 받습니다. 키는 이 브라우저에서 Elsevier로만 전송됩니다. 구독 본문은 저장하거나 AI로 보내지 않습니다.</p><div class="row"><input id="elskey" type="password" autocomplete="off" aria-label="Elsevier API 키" placeholder="Elsevier API 키"><button id="elssave" type="button">연결</button><button id="elsdel" type="button" hidden>키 지우기</button></div><label class="chk mut"><input id="elskeep" type="checkbox" checked>이 브라우저에 키 저장 (공용 컴퓨터에서는 끄세요)</label><p id="elsmsg" class="mut" role="status"></p></details></section>
 <div id="msg" class="msg" role="status" hidden></div><div id="out" style="display:grid;gap:18px" aria-live="polite"></div>
 <section class="panel"><details><summary>가지고 있는 논문 파일 읽기 (PDF, XML)</summary><div id="drop"><p>Wiley에서 받은 PDF나 Elsevier XML을 여기에 끌어다 놓으세요.</p><label>또는 파일 고르기<input id="file" type="file" multiple accept=".pdf,.xml,.txt,.html"></label><p class="mut">파일은 이 컴퓨터 안에서만 읽습니다. 어디에도 올리지 않습니다.</p><p id="fmsg" class="work"></p></div><div id="files"></div></details></section>
-<p class="mut">자동으로 찾은 값은 틀릴 수 있습니다. 쓰기 전에 근거 문장과 원문을 확인하세요. 자료 출처: PubChem, OpenAlex, Europe PMC, Crossref.</p>
+<p class="mut">자동으로 찾은 값은 틀릴 수 있습니다. 쓰기 전에 근거 문장과 원문을 확인하세요. 자료 출처: PubChem, OpenAlex, Europe PMC, Crossref, Scopus(키가 있을 때).</p>
 </main><script>
 const SEED=[];
 /* ===== 1. 화학식·이름 처리 ===== */
@@ -116,6 +117,7 @@ function judge(p,ctx){const T=tidy(p.title||''),A=tidy(p.abstract||'');const t=T
     else if(okName)r.k='yes',r.why=why+(fm?' · 분자식도 일치':'');
     else r.k='formula',r.why=why+' (이성질체일 수 있어 이름 확인 필요)';
     if(/Mn\s?(?:2\+|\(II\))?[\s-]*(?:ion\s)?dop/i.test(t)&&ctx.M==='Mn'&&r.k==='yes')r.why+=' · Mn 도핑 논문일 수 있음'}
+  else if(p.scopusHit&&!(A&&nm&&nm.similar))r.k='likely',r.why='Scopus에서 초록·키워드에 양이온 이름과 금속 이름이 함께 검색됨'+(A?'':' (이름이 비슷한 유도체일 수도 있어 확인 필요)');
   else if(!A&&met&&((p.fulltextHit||ctx.fam.test(T)&&(p.year||0)>=2010)&&/halide|bromid|(?<!pyridinium )chlorid|luminesc|emission|emitt|scintillat|x[\s-]?ray imag|optoelectr|(?:Mn|Sb|Zn|Cu|Pb|Sn|In)(?:Br|Cl|I)\d/i.test(T)))r.k='noabs',r.why=p.fulltextHit?'초록 비공개, 검색 엔진이 본문·키워드에서 이름을 찾음':'초록 비공개, 제목에 같은 계열 단어가 있음';
   else if(p.fulltextHit&&A&&own&&hal&&!(nm&&nm.similar))r.k='likely',r.why='초록에는 약어만 있고, 검색 엔진이 본문에서 양이온 이름을 찾음';
   else if(nm&&nm.similar&&met)r.k='similar',r.why='비슷한 다른 양이온: '+nm.similar.ctx.trim();
@@ -172,7 +174,8 @@ async function searchAll(c,M,X,say){
     jobs.push(run('Crossref',async()=>{const d=await get('https://api.crossref.org/works?'+new URLSearchParams({'query.bibliographic':qn[0]+' '+(M==='any'?'metal halide':METAL_Q[M].split(' ')[0]+' '+({Br:'bromide',Cl:'chloride',I:'iodide'}[X]||'halide')),rows:'25',select:'DOI,title,abstract,container-title,issued,publisher'}));const r=d.message.items;for(const x of r)put('Crossref',{doi:x.DOI,title:strip((x.title||[])[0]),abstract:strip(x.abstract).replace(/^abstract\s*/i,''),journal:(x['container-title']||[])[0],year:x.issued&&x.issued['date-parts'][0][0],publisher:x.publisher});return r.length}))}
   if(c.cats.length)jobs.push(run('OpenAlex',async()=>{let n=0;const f=c.cats.map(a=>'"'+spaced(a)+'" OR "'+hill(a)+'" OR "'+cnh(a)+'"').join(' OR ');n+=oaw(await get(OA({search:'('+f+') AND ('+mq+')'}))||{});return n}));
   if(M!=='any')jobs.push(run('OpenAlex',async()=>{const mw=METAL_Q[M].split(' ')[0];const d=await get(OA({filter:'title.search:('+fam.map(f=>({pyridin:'pyridinium',phosphon:'phosphonium',phosphan:'phosphonium',ammoni:'ammonium'}[f]||f+'ium')).join(' OR ')+') AND ('+mw+' OR '+M+'),primary_location.source.host_organization:P4310320990'}));return oaw(d||{},'cand')}));
-  await Promise.all(jobs);const T=new Map();for(const p of P.values()){const k=squash(p.title).s.slice(0,120);const o=T.get(k);if(!o){T.set(k,p);continue}const[a,b]=(/^10\.1002\/ange/.test(o.doi)||(!o.abstract&&p.abstract))?[p,o]:[o,p];for(const x in b)if(!a[x])a[x]=b[x];T.set(k,a)}
+  if(elsKey&&qn.length)jobs.push(run('Scopus',()=>scopus(qn,M,put)));
+  await Promise.all(jobs);for(const p of P.values())if(p.scopusRaw)p.scopusHit=qn[0];const T=new Map();for(const p of P.values()){const k=squash(p.title).s.slice(0,120);const o=T.get(k);if(!o){T.set(k,p);continue}const[a,b]=(/^10\.1002\/ange/.test(o.doi)||(!o.abstract&&p.abstract))?[p,o]:[o,p];for(const x in b)if(!a[x])a[x]=b[x];T.set(k,a)}
   return{list:[...T.values()],errs,counts,fam:new RegExp(fam.join('|'),'i')}}
 
 /* ===== 6. 본문 읽기 ===== */
@@ -187,6 +190,23 @@ async function fileBlocks(f){const n=f.name.toLowerCase();
   if(n.endsWith('.pdf')){if(!window.pdfjsLib){await new Promise((ok,no)=>{const s=el('script',{src:'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'});s.onload=ok;s.onerror=()=>no(new Error('PDF 읽기 도구를 불러오지 못함'));document.head.append(s)});pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'}
     const d=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const out=[];let ref=false;for(let i=1;i<=d.numPages&&!ref;i++){const c=await(await d.getPage(i)).getTextContent();let t='';for(const it of c.items)t+=it.str+(it.hasEOL?'\n':'');t=t.replace(/[-\u2010]\n/g,'').replace(/\n/g,' ');const m=t.search(/\[1\]\s*(?:a\)\s*)?[A-Z]\.\s?[A-Z]/);if(m>0&&i>d.numPages/2){t=t.slice(0,m);ref=true}out.push({loc:i+'쪽',text:tidy(t)})}return out}
   const t=await f.text();const b=/^\s*</.test(t)?blocksOf(t):[];return b.length?b:[{loc:'파일',text:tidy(strip(t))}]}
+
+
+/* ===== 6-1. Elsevier (키가 있을 때만) ===== */
+const EB='https://api.elsevier.com/content/';let elsKey=store.get('elsevier_key')||'',elsCampus=null;
+const isEls=p=>/^10\.(1016|1006|1053|1078)\//.test(p.doi||'');
+async function elsGet(path,accept,key,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||40000);try{const r=await fetch(EB+path,{headers:{'X-ELS-APIKey':key||elsKey,Accept:accept},signal:c.signal});return{status:r.status,text:await r.text()}}catch(e){return{status:0,text:''}}finally{clearTimeout(t)}}
+async function scopus(qn,M,put){const mq=M==='any'?'halide OR bromide OR chloride OR iodide':METAL_Q[M];const q='TITLE-ABS-KEY('+qn.map(n=>'"'+n+'"').join(' OR ')+') AND TITLE-ABS-KEY('+mq+') AND TITLE-ABS-KEY(halide OR bromide OR chloride OR iodide OR MnBr4 OR MnCl4 OR luminescen* OR photoluminescen*)';
+  const r=await elsGet('search/scopus?'+new URLSearchParams({query:q,count:'25'}),'application/json');if(r.status!==200)throw new Error(r.status===401?'키 확인 필요':r.status===429?'사용 한도 초과':'HTTP '+r.status);
+  const e=(JSON.parse(r.text)['search-results'].entry||[]).filter(x=>x['dc:title']);for(const x of e)put('Scopus',{doi:x['prism:doi'],title:strip(x['dc:title']),journal:x['prism:publicationName'],year:+String(x['prism:coverDate']||'').slice(0,4)},'scopusRaw');return e.length}
+/* 본문에서 양이온을 직접 대조해 판정을 다시 내림. 서론에만 나오면 인용으로 봄 */
+function bodyJudge(p,b,c){const intro=x=>/introduc|서론/i.test(x.loc);const main=b.filter(x=>!intro(x)&&x.loc!=='표'),all=b.map(x=>x.text).join(' \n ');const find=bs=>{for(const x of bs){const n=findName(x.text,c.names);if(n&&n.hit)return'이름 '+n.name;for(const a of c.cats){const f=findFormula(x.text,a,Object.keys(METALS));if(f)return'분자식 '+f.formula}}return null};
+  const h=find(main),i=h?null:find(b.filter(intro));const met=hasMetal(all,S.M)&&(S.X==='any'||hasHal(all,S.X));
+  if(h&&met)return{k:'yes',why:'본문에서 '+h+' 확인'};if(h)return{k:'other',why:'본문에 '+h+'은(는) 있지만 찾는 금속 할라이드가 아님'};if(i)return{k:'mention',why:'서론에서만 언급됨 ('+i+')'};return{k:'similar',why:'본문을 확인했지만 이 양이온의 이름과 분자식이 없음'}}
+async function elsRead(p,id){p.state='Elsevier 본문을 확인하는 중…';draw();const r=await elsGet('article/doi/'+p.doi+'?view=FULL','text/xml',null,60000);p.state='';if(id!==runId)return;
+  if(r.status===200){const b=/<(?:\w+:)?sections[\s>]/.test(r.text)?blocksOf(r.text):[];elsCampus=true;if(b.length>5){p.j=bodyJudge(p,b,S.c);p.els=true;p.ai=null;ruleRead(p,b,true)}else p.err='이 논문은 학교 구독 범위 밖이라 본문이 오지 않았습니다.'}
+  else if(r.status===401||r.status===403)elsCampus=false;else if(r.status===429)p.err='Elsevier 사용 한도에 걸렸습니다. 나중에 다시 찾아 주세요.';else if(r.status!==404)p.err='Elsevier 본문을 받지 못했습니다'+(r.status?' (HTTP '+r.status+')':'')+'.';
+  elsState();draw()}
 
 /* ===== 7. Gemini (규칙 결과가 부족할 때) ===== */
 const GB='https://generativelanguage.googleapis.com/v1beta/';let aiKey=store.get('gemini_key')||'',aiModel=store.get('gemini_model')||'';
@@ -215,13 +235,15 @@ async function start(q){q=q.trim();if(!q)return;const id=++runId;$('#q').value=q
     const ctx={names:c.names,cats:c.cats,M,X,fam:r.fam};for(const p of r.list)p.j=judge(p,ctx);
     const ord={yes:0,formula:1,likely:2,noabs:3,similar:4,mention:5,other:6,no:7};S.papers=r.list.filter(p=>p.j.k!=='no').sort((a,b)=>ord[a.j.k]-ord[b.j.k]||(b.year||0)-(a.year||0));S.total=r.list.length;S.errs=r.errs;S.busy=false;
     for(const p of S.papers)if(MAIN(p))ruleRead(p,[{loc:'제목',text:tidy(p.title)},{loc:'초록',text:tidy(p.abstract||'')}],false);
-    draw();for(const p of S.papers.filter(MAIN).slice(0,6)){if(id!==runId)return;await deepen(p,id)}
+    draw();
+    if(elsKey){elsCampus=null;for(const p of S.papers.filter(p=>isEls(p)&&(MAIN(p)||p.j.k==='noabs')&&!p.full).slice(0,12)){if(id!==runId||elsCampus===false)break;await elsRead(p,id);await sleep(400)}if(id===runId){S.papers.sort((a,b)=>ord[a.j.k]-ord[b.j.k]||(b.year||0)-(a.year||0));draw()}}
+    for(const p of S.papers.filter(MAIN).slice(0,6)){if(id!==runId)return;await deepen(p,id)}
   }catch(e){if(id===runId){if(S)S.busy=false;msg('검색하지 못했습니다: '+(e.message||e)+'. 인터넷 연결을 확인하고 다시 눌러 주세요.',true);if(!S)$('#out').replaceChildren()}}
   finally{if(id===runId)$('#go').disabled=false}}
 function ruleRead(p,blocks,full){p.used=blocks;p.R=pick(blocks);p.full=full;p.weak=weak(p.R,full)}
 async function deepen(p,id){if(p.pmcid&&!p.full){p.state='무료 본문을 읽는 중…';draw();try{const b=await fullText(p);ruleRead(p,b,true);p.state='';if(p.j.k!=='yes'){const n=findName(b.map(x=>x.text).join(' '),S.c.names);if(n&&n.hit)p.j={k:p.j.k==='formula'?'yes':'likely',why:p.j.why+' · 본문에서 이름 확인: '+n.name}}}catch(e){p.state='';p.err='무료 본문을 받지 못했습니다 ('+e.message+'). 초록만 읽었습니다.'}if(id!==runId)return;draw()}
-  if(p.weak&&p.weak.need&&aiKey&&aiModel&&!p.ai)await ai(p)}
-async function ai(p){if(p.fromFile&&!p.fileAI)return;p.state='값이 부족해 Gemini가 읽는 중…';p.aiErr='';draw();try{p.ai=await askAI(p,p.used,S.c)}catch(e){p.aiErr=e.message}p.state='';draw()}
+  if(p.weak&&p.weak.need&&aiKey&&aiModel&&!p.ai&&!p.els&&(p.full||(p.abstract||'').length>100))await ai(p)}
+async function ai(p){if(p.els)return;if(p.fromFile&&!p.fileAI)return;p.state='값이 부족해 Gemini가 읽는 중…';p.aiErr='';draw();try{p.ai=await askAI(p,p.used,S.c)}catch(e){p.aiErr=e.message}p.state='';draw()}
 function valTable(p){const order=['PL 피크','FWHM','PLQY','PL 수명','TQ 후보','결정계','공간군','CCDC','Mn–Mn 거리','자극 반응','어플리케이션'];const rows=[];
   for(const k of order){const a=(p.R||{})[k];if(!a||!a.length)continue;const multi=k==='자극 반응'||k==='어플리케이션';
     if(multi)rows.push(el('tr',{},el('th',{scope:'row'},k),el('td',{class:'v'},a.map(x=>x.v).join(', ')),el('td',{},a[0].loc),el('td',{class:'qt'},a[0].s)));
@@ -231,13 +253,15 @@ function aiTable(p){const j=p.ai;const same={yes:'같은 양이온',no:'다른 �
   j.values.length?el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},...['항목','값','조건','근거 문장','원문 대조'].map(h=>el('th',{scope:'col'},h)))),el('tbody',{},j.values.map(v=>el('tr',{},el('th',{scope:'row'},v.item),el('td',{class:'v'},String(v.value)),el('td',{},String(v.condition||'–')),el('td',{class:'qt'},String(v.quote||'')),el('td',{},v.ok?pill('원문에 있음','g'):pill('직접 확인','y'))))))):el('p',{class:'mut'},'AI도 새 값을 찾지 못했습니다.'))}
 function card(p){const[t,c]=K[p.j.k];const main=MAIN(p)||p.fromFile;
   const b=el('article',{class:'paper'},el('div',{class:'ph'},el('div',{},el('h3',{},p.title),el('p',{class:'mut'},[p.journal,p.year].filter(Boolean).join(', '),p.doi?' · ':'',p.doi&&el('a',{href:'https://doi.org/'+encodeURI(p.doi),target:'_blank',rel:'noopener'},p.doi))),pill(t,c)),el('p',{class:'why'},p.j.why));
-  if(main&&p.R){b.append(el('p',{class:'mut'},p.fromFile?'직접 넣은 파일을 읽었습니다':p.full?'무료 본문까지 읽었습니다':'제목과 초록만 읽었습니다. 초록의 값은 같은 논문에 나온 다른 양이온의 값일 수 있습니다.'),valTable(p));
+  if(main&&p.R){b.append(el('p',{class:'mut'},p.fromFile?'직접 넣은 파일을 읽었습니다':p.els?'Elsevier 본문까지 읽었습니다':p.full?'무료 본문까지 읽었습니다':'제목과 초록만 읽었습니다. 초록의 값은 같은 논문에 나온 다른 양이온의 값일 수 있습니다.'),valTable(p));
     if(p.err)b.append(el('p',{class:'warn'},p.err));if(p.ai)b.append(aiTable(p));if(p.aiErr)b.append(el('p',{class:'warn'},p.aiErr));
     if(p.state)b.append(el('p',{class:'work'},p.state));
     else if(!p.ai){const w=p.weak||{};const why=w.miss&&w.miss.length?w.miss.join(', ')+' 없음':w.many&&w.many.length?w.many.join(', ')+' 값이 여러 개':'';
-      if(p.fromFile)b.append(el('p',{class:'mut'},'직접 넣은 파일은 이 컴퓨터 안에서만 읽고 AI로 보내지 않습니다.'));
-      else if(aiKey)b.append(el('button',{type:'button',class:'sm',on:{click:()=>ai(p)}},'Gemini로 읽기'));
-      else if(w.need)b.append(el('p',{class:'hint'},'규칙으로는 부족합니다 ('+why+'). 위의 AI 설정에 Gemini 키를 넣으면 자동으로 이어서 읽습니다.'))}}
+      if(p.els)b.append(el('p',{class:'mut'},'구독 본문은 이 브라우저 안에서 규칙으로만 읽고 AI로 보내지 않습니다.'));
+      else if(p.fromFile)b.append(el('p',{class:'mut'},'직접 넣은 파일은 이 컴퓨터 안에서만 읽고 AI로 보내지 않습니다.'));
+      else if(aiKey&&(p.full||(p.abstract||'').length>100))b.append(el('button',{type:'button',class:'sm',on:{click:()=>ai(p)}},'Gemini로 읽기'));
+      else if(w.need&&!aiKey&&(p.full||(p.abstract||'').length>100))b.append(el('p',{class:'hint'},'규칙으로는 부족합니다 ('+why+'). 위의 AI 설정에 Gemini 키를 넣으면 자동으로 이어서 읽습니다.'))}}
+  else if(p.state)b.append(el('p',{class:'work'},p.state));else if(p.err&&!main)b.append(el('p',{class:'warn'},p.err));
   return b}
 function draw(){const o=$('#out');if(!S)return;const{c,papers,seed}=S;const by=k=>papers.filter(p=>p.j.k===k);const y=by('yes'),f=[...by('formula'),...by('likely')],na=by('noabs'),rest=papers.filter(p=>!['yes','formula','likely','noabs'].includes(p.j.k));const box=[];
   const mt=(S.M==='any'?'금속 할라이드':S.M+' '+({Br:'브로마이드',Cl:'클로라이드',I:'아이오다이드',any:'할라이드'}[S.X]));
@@ -253,22 +277,27 @@ function draw(){const o=$('#out');if(!S)return;const{c,papers,seed}=S;const by=k
     el('details',{},el('summary',{},'검색에 쓴 이름 '+c.names.length+'개'),el('p',{class:'mut'},c.names.join(' · ')||'없음')))));
   if(seed)box.push(seedCard(seed));
   if(y.length||f.length)box.push(el('section',{class:'panel'},el('h2',{},'같은 물질로 보이는 논문'),[...y,...f].map(card)));
-  if(na.length)box.push(el('section',{class:'panel'},el('h2',{},'학교에서 확인할 후보'),el('p',{class:'mut'},'초록이 공개되지 않아 밖에서는 조성을 알 수 없는 논문입니다. 대부분 Elsevier입니다.'),na.map(card)));
+  if(na.length)box.push(el('section',{class:'panel'},el('h2',{},'학교에서 확인할 후보'),el('p',{class:'mut'},'초록이 공개되지 않아 밖에서는 조성을 알 수 없는 논문입니다. '+(!elsKey?'Elsevier 키를 넣고 학교에서 찾으면 본문을 직접 확인합니다.':elsCampus===false?'지금은 본문이 거부됐습니다. 학교 네트워크에서 다시 찾으면 본문을 직접 확인합니다.':'아래 논문은 자동으로 확인하지 못했습니다.')),na.map(card)));
   if(rest.length)box.push(el('section',{class:'panel'},el('details',{},el('summary',{},'제외한 논문 '+rest.length+'편과 이유'),rest.map(card))));
   const keep=[...o.querySelectorAll('details')].map(d=>d.open);o.replaceChildren(...box);[...o.querySelectorAll('details')].forEach((d,i)=>{if(keep.length===o.querySelectorAll('details').length&&keep[i])d.open=true});$('#csv').hidden=!papers.length}
 function seedCard(s){const SEC={A:'구조',A1:'합성',B:'발광',C:'자극 반응',D:'어플리케이션'};return el('section',{class:'panel'},el('h2',{},'이미 정리된 값: '+s.product.split(' = ')[0]),el('p',{class:'mut'},'논문 본문을 읽고 정리한 결과입니다 ('+s.checked+'). ',s.papers.map((p,i)=>[i?', ':'',el('a',{href:'https://doi.org/'+p.doi,target:'_blank',rel:'noopener'},p.j+' '+p.y)])),
   el('details',{open:true},el('summary',{},s.values.filter(v=>v[5]==='채움'||v[5]==='미기재').length+'개 값 보기'),el('div',{class:'tw'},el('table',{},el('thead',{},el('tr',{},...['구분','항목','값','여기 파장','위치','상태'].map(h=>el('th',{scope:'col'},h)))),el('tbody',{},s.values.map(v=>el('tr',{},el('td',{},SEC[v[0]]||v[0]),el('th',{scope:'row'},v[1]),el('td',{class:'v'},v[2]||'–'),el('td',{},v[3]||'–'),el('td',{},v[4]||'–'),el('td',{},pill(v[5],v[5]==='채움'?'g':'y')))))))))}
-function csv(){const q=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'};const r=[['검색어','판정','판정 이유','제목','저널','연도','DOI','읽은 범위','방식','항목','값','조건','위치','근거 문장']];for(const p of S.papers){const b=[S.q,K[p.j.k][0],p.j.why,p.title,p.journal,p.year,p.doi,p.R?(p.fromFile?'파일':p.full?'무료 본문':'초록'):''];let n=0;for(const k in p.R||{})for(const x of p.R[k]){r.push([...b,'규칙',k,x.v,'',x.loc,x.s]);n++}for(const v of(p.ai&&p.ai.values)||[]){r.push([...b,'Gemini'+(v.ok?'':' (확인 필요)'),v.item,v.value,v.condition,'',v.quote]);n++}if(!n)r.push([...b,'','','','','',''])}
+function csv(){const q=x=>{x=String(x??'');if(/^[=+\-@]/.test(x))x="'"+x;return'"'+x.replace(/"/g,'""')+'"'};const r=[['검색어','판정','판정 이유','제목','저널','연도','DOI','읽은 범위','방식','항목','값','조건','위치','근거 문장']];for(const p of S.papers){const b=[S.q,K[p.j.k][0],p.j.why,p.title,p.journal,p.year,p.doi,p.R?(p.fromFile?'파일':p.els?'Elsevier 본문':p.full?'무료 본문':'초록'):''];let n=0;for(const k in p.R||{})for(const x of p.R[k]){r.push([...b,'규칙',k,x.v,'',x.loc,x.s]);n++}for(const v of(p.ai&&p.ai.values)||[]){r.push([...b,'Gemini'+(v.ok?'':' (확인 필요)'),v.item,v.value,v.condition,'',v.quote]);n++}if(!n)r.push([...b,'','','','','',''])}
   const a=el('a',{href:URL.createObjectURL(new Blob(['\ufeff'+r.map(x=>x.map(q).join(',')).join('\r\n')],{type:'text/csv'})),download:'OIMH_'+S.q.replace(/[^\w가-힣-]+/g,'_').slice(0,40)+'.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 async function addFiles(fs){const bad=[];for(const f of fs){const p={title:f.name,src:new Set(['파일']),fromFile:true,j:{k:'yes',why:''}};$('#fmsg').textContent=f.name+' 읽는 중…';try{const b=await fileBlocks(f);const text=b.map(x=>x.text).join(' ');if(text.length<200)throw new Error('글자를 읽을 수 없는 파일');
       if(S&&S.c){const nm=findName(text,S.c.names);let fm=null;for(const c of S.c.cats)fm=fm||findFormula(text,c,Object.keys(METALS));p.j=nm&&nm.hit?{k:'yes',why:'파일 안에서 이름을 찾음: '+nm.name}:fm?{k:'formula',why:'파일 안에서 분자식을 찾음: '+fm.formula}:{k:'similar',why:'검색한 양이온 이름과 분자식이 파일에 없습니다. 다른 화합물일 수 있습니다.'}}else p.j={k:'yes',why:'화합물을 먼저 검색하면 같은 물질인지도 대조합니다.'};
       ruleRead(p,b,true);const h=$('#files');h.prepend(card(p))}catch(e){bad.push(f.name+': '+e.message)}}$('#fmsg').textContent=bad.length?'읽지 못한 파일 – '+bad.join(' / '):''}
+function elsState(){$('#elsstate').textContent=!elsKey?'연결 안 됨':elsCampus===true?'연결됨 · 본문 읽기 가능':elsCampus===false?'연결됨 · 검색만 가능 (학교 네트워크 밖이거나 본문 권한 없음)':'연결됨';$('#elsdel').hidden=!elsKey}
 function aiState(){const s=$('#aistate');s.textContent=aiKey&&aiModel?'연결됨 · '+aiModel:'연결 안 됨 (규칙으로만 읽음)';$('#aidel').hidden=!aiKey}
 $('#f').addEventListener('submit',e=>{e.preventDefault();start($('#q').value)});$('#csv').addEventListener('click',csv);
 $('#aisave').addEventListener('click',async()=>{const k=$('#aikey').value.trim();const n=$('#aimsg');if(!k){n.textContent='키를 붙여넣어 주세요.';return}n.textContent='키를 확인하는 중…';try{aiModel=await pickModel(k);aiKey=k;const kept=$('#keep').checked;store.set('gemini_key',kept?k:null);store.set('gemini_model',kept?aiModel:null);$('#aikey').value='';n.textContent='연결했습니다. 다음 검색부터 값이 부족한 논문을 자동으로 읽습니다.';aiState();if(S)draw()}catch(e){n.textContent='연결하지 못했습니다: '+e.message}});
 $('#aidel').addEventListener('click',()=>{aiKey=aiModel='';store.set('gemini_key',null);store.set('gemini_model',null);$('#aimsg').textContent='키를 지웠습니다.';aiState();if(S)draw()});
 const dz=$('#drop');$('#file').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});for(const t of['dragover','dragleave','drop'])dz.addEventListener(t,e=>{e.preventDefault();dz.classList.toggle('over',t==='dragover');if(t==='drop')addFiles([...e.dataTransfer.files])});
 $('#eg').append(...SEED.map(s=>el('button',{type:'button',class:'chip',on:{click:()=>{$('#metal').value='Mn';$('#hal').value='Br';start(s.cation.replace(/\s*\(.*$/,s.id==='ecmp'?s.cation:''))}}},s.product.split(' = ')[0])));
-aiState();const h=decodeURIComponent(location.hash.slice(1));if(h)start(h);
+$('#elssave').addEventListener('click',async()=>{const k=$('#elskey').value.trim(),n=$('#elsmsg');if(!k){n.textContent='키를 붙여넣어 주세요.';return}n.textContent='키를 확인하는 중…';const a=await elsGet('search/scopus?query=MnBr4&count=1','application/json',k);
+  if(a.status!==200){n.textContent='연결하지 못했습니다: '+(a.status===0?'인터넷 연결을 확인해 주세요.':a.status===429?'오늘 사용 한도를 넘었습니다.':'키가 맞지 않거나 Elsevier 서버가 응답하지 않습니다 (HTTP '+a.status+').');return}
+  const b=await elsGet('article/doi/10.1016/j.jallcom.2023.172173?view=FULL','text/xml',k);elsKey=k;elsCampus=b.status===200&&/<(?:\w+:)?sections[\s>]/.test(b.text);store.set('elsevier_key',$('#elskeep').checked?k:null);$('#elskey').value='';n.textContent=elsCampus?'연결했습니다. 학교 구독 본문까지 읽을 수 있습니다.':'연결했습니다. 여기서는 Scopus 검색만 됩니다. 본문은 학교 네트워크에서 읽을 수 있습니다.';elsState();if(S)draw()});
+$('#elsdel').addEventListener('click',()=>{elsKey='';elsCampus=null;store.set('elsevier_key',null);$('#elsmsg').textContent='키를 지웠습니다.';elsState();if(S)draw()});
+elsState();aiState();const h=decodeURIComponent(location.hash.slice(1));if(h)start(h);
 
 </script></body></html>

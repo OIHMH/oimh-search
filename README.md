@@ -6,7 +6,8 @@
 
 - 설치와 로그인이 필요 없습니다.
 - Gemini API 키는 선택 사항입니다. 각자의 브라우저에만 저장되며, 이 저장소에 키를 올리지 마세요.
+- Elsevier API 키도 선택 사항입니다. Scopus 검색에 쓰이고, 학교 네트워크에서는 구독 본문까지 읽습니다. 구독 본문은 저장하거나 AI로 보내지 않습니다.
 - 출판사에서 받은 논문 파일을 이 저장소에 올리지 마세요.
 - 자동으로 찾은 값은 틀릴 수 있으니 원문을 확인하세요.
 
-자료 출처: PubChem, OpenAlex, Europe PMC, Crossref
+자료 출처: PubChem, OpenAlex, Europe PMC, Crossref, Scopus(키가 있을 때)
